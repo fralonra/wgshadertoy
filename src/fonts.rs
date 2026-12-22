@@ -145,7 +145,7 @@ pub fn load_font(fonts: &mut FontDefinitions, font_name: &str, font_data: FontDa
 
     log::info!("Font loaded: {}", font_name);
 
-    fonts.font_data.insert(font_name, font_data);
+    fonts.font_data.insert(font_name, font_data.into());
 }
 
 pub fn load_system_font(font_def: &mut FontDefinitions) {

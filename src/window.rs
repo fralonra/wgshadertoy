@@ -1,11 +1,11 @@
 use crate::preferences::Theme;
 use anyhow::Result;
 use raw_window_handle::RawWindowHandle;
-use winit::{event::WindowEvent, event_loop::EventLoopWindowTarget, window::WindowId};
+use winit::{event::WindowEvent, event_loop::ActiveEventLoop, window::WindowId};
 
-pub trait WindowExt<E> {
+pub trait WindowExt {
     fn new(
-        event_loop: &EventLoopWindowTarget<E>,
+        event_loop: &ActiveEventLoop,
         parent: Option<RawWindowHandle>,
         theme: Theme,
     ) -> Result<Self>

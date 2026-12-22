@@ -1,5 +1,5 @@
 use super::TokenType;
-use egui::{Color32, Context, FontId, Style, TextFormat};
+use egui::{Color32, Context, FontId, Style, TextFormat, Theme};
 
 #[derive(Clone, Hash, PartialEq)]
 pub struct CodeTheme {
@@ -23,14 +23,14 @@ impl CodeTheme {
     }
 
     pub fn from_memory(ctx: &Context) -> Self {
-        if ctx.style().visuals.dark_mode {
+        if ctx.theme() == Theme::Dark {
             ctx.data_mut(|d| {
-                d.get_persisted(egui::Id::new("dark"))
+                d.get_persisted(egui::Id::unique("dark"))
                     .unwrap_or_else(CodeTheme::dark)
             })
         } else {
             ctx.data_mut(|d| {
-                d.get_persisted(egui::Id::new("light"))
+                d.get_persisted(egui::Id::unique("light"))
                     .unwrap_or_else(CodeTheme::light)
             })
         }

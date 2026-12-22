@@ -3,12 +3,12 @@ use crate::{
     window::WindowExt, window_icon::window_icon,
 };
 use anyhow::Result;
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 use winit::{
     dpi::{LogicalSize, Size},
     event::{ElementState, Event, MouseButton, WindowEvent},
-    event_loop::{ControlFlow, EventLoop, EventLoopBuilder},
-    window::{Window, WindowBuilder, WindowId},
+    event_loop::{ControlFlow, EventLoop},
+    window::{Window, WindowAttributes, WindowId},
 };
 
 const RECOMMAND_HEIGHT: f64 = 720.0;
@@ -16,30 +16,32 @@ const RECOMMAND_WIDTH: f64 = 1280.0;
 
 const RECOMMAND_SIZE: Size = Size::Logical(LogicalSize::new(RECOMMAND_WIDTH, RECOMMAND_HEIGHT));
 
-pub struct App {
-    core: Core,
+pub struct App<'w> {
+    core: Core<'w>,
     event_loop: EventLoop<UserEvent>,
-    sub_window_map: HashMap<WindowId, Box<dyn WindowExt<UserEvent>>>,
-    window: Window,
+    sub_window_map: HashMap<WindowId, Box<dyn WindowExt>>,
+    window: Arc<Window>,
 }
 
-impl App {
+impl<'w> App<'w> {
     pub fn new() -> Result<Self> {
-        let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+        let event_loop = EventLoop::<UserEvent>::with_user_event().build()?;
 
-        let window = WindowBuilder::new()
+        let attrs = WindowAttributes::default()
             .with_min_inner_size(Size::Logical(LogicalSize::new(720.0, 360.0)))
             .with_inner_size(RECOMMAND_SIZE)
-            .with_window_icon(window_icon())
-            .build(&event_loop)?;
+            .with_window_icon(window_icon());
 
+        let window = event_loop.create_window(attrs)?;
         try_resize_window(&window);
 
         let inner_size = window.inner_size();
 
+        let window = Arc::new(window);
+
         let core = Core::new(
             &event_loop,
-            &window,
+            window.clone(),
             inner_size.width as f32,
             inner_size.height as f32,
             window.scale_factor() as f32,
@@ -58,20 +60,11 @@ impl App {
     }
 
     pub fn run(mut self) {
-        self.event_loop.run(move |event, event_loop, control_flow| {
-            *control_flow = ControlFlow::Poll;
+        self.event_loop.run(move |event, event_loop| {
+            event_loop.set_control_flow(ControlFlow::Poll);
 
             match event {
-                Event::MainEventsCleared => self.window.request_redraw(),
-                Event::RedrawRequested(window_id) => {
-                    if window_id == self.window.id() {
-                        self.core.redraw(&self.window);
-                    } else {
-                        if let Some(window) = self.sub_window_map.get_mut(&window_id) {
-                            window.render();
-                        }
-                    }
-                }
+                Event::AboutToWait => self.window.request_redraw(),
                 Event::WindowEvent {
                     ref event,
                     window_id,
@@ -91,7 +84,7 @@ impl App {
                             if window_id == self.window.id() {
                                 self.sub_window_map.clear();
 
-                                *control_flow = ControlFlow::Exit;
+                                event_loop.exit();
                             } else {
                                 self.sub_window_map.remove(&window_id);
                             }
@@ -112,6 +105,15 @@ impl App {
                                 }
                             }
                         }
+                        WindowEvent::RedrawRequested => {
+                            if window_id == self.window.id() {
+                                self.core.redraw(&self.window);
+                            } else {
+                                if let Some(window) = self.sub_window_map.get_mut(&window_id) {
+                                    window.render();
+                                }
+                            }
+                        }
                         WindowEvent::Resized(physical_size) => {
                             if window_id == self.window.id() {
                                 self.core.resize(
@@ -127,14 +129,14 @@ impl App {
                         }
                         WindowEvent::ScaleFactorChanged {
                             scale_factor,
-                            new_inner_size,
+                            inner_size_writer,
                         } => {
                             if window_id == self.window.id() {
                                 try_resize_window(&self.window);
 
                                 self.core.resize(
-                                    new_inner_size.width as f32,
-                                    new_inner_size.height as f32,
+                                    self.window.inner_size().width as f32,
+                                    self.window.inner_size().height as f32,
                                     *scale_factor as f32,
                                 );
                             } else {
@@ -152,8 +154,7 @@ impl App {
                     if response.request_quit {
                         self.sub_window_map.clear();
 
-                        *control_flow = ControlFlow::Exit;
-
+                        event_loop.exit();
                         return;
                     }
 

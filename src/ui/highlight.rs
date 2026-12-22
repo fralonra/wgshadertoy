@@ -2,13 +2,13 @@ mod code_theme;
 mod token_type;
 
 pub use code_theme::CodeTheme;
-use egui::{text::LayoutJob, util::cache};
+use egui::{cache::ComputerMut, text::LayoutJob};
 use token_type::TokenType;
 
 #[derive(Default)]
 pub struct Highlighter {}
 
-impl cache::ComputerMut<(&CodeTheme, &str), LayoutJob> for Highlighter {
+impl ComputerMut<(&CodeTheme, &str), LayoutJob> for Highlighter {
     fn compute(&mut self, (theme, code): (&CodeTheme, &str)) -> LayoutJob {
         self.highlight(theme, code)
     }

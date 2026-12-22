@@ -1,15 +1,14 @@
 use crate::{
-    egui_winit_wgpu_context::EguiWinitWgpuContext, event::UserEvent, fonts::load_system_font,
-    preferences::Theme, window::WindowExt, window_icon::window_icon,
+    egui_winit_wgpu_context::EguiWinitWgpuContext, fonts::load_system_font, preferences::Theme,
+    window::WindowExt, window_icon::window_icon,
 };
 use anyhow::Result;
-use egui::{pos2, vec2, CentralPanel, Context, FontDefinitions, Rect, Visuals};
+use egui::{pos2, vec2, CentralPanel, Context, FontDefinitions, Rect, UiBuilder, Visuals};
 use raw_window_handle::RawWindowHandle;
-use std::env;
+use std::{env, sync::Arc};
 use winit::{
-    dpi::LogicalSize,
-    event_loop::EventLoopWindowTarget,
-    window::{Window, WindowBuilder, WindowId},
+    event_loop::ActiveEventLoop,
+    window::{Window, WindowAttributes, WindowId},
 };
 
 const RECOMMAND_HEIGHT: f64 = 200.0;
@@ -17,31 +16,35 @@ const RECOMMAND_WIDTH: f64 = 360.0;
 
 pub struct AboutWindow {
     context: EguiWinitWgpuContext,
-    window: Window,
+    window: Arc<Window>,
 }
 
-impl WindowExt<UserEvent> for AboutWindow {
+impl WindowExt for AboutWindow {
     fn new(
-        event_loop: &EventLoopWindowTarget<UserEvent>,
+        event_loop: &ActiveEventLoop,
         parent: Option<RawWindowHandle>,
         theme: Theme,
     ) -> Result<Self> {
-        let mut builder = WindowBuilder::new()
+        let mut attrs = WindowAttributes::default()
             .with_title("About")
-            .with_inner_size(LogicalSize::new(RECOMMAND_WIDTH, RECOMMAND_HEIGHT))
+            .with_inner_size(winit::dpi::LogicalSize::new(
+                RECOMMAND_WIDTH,
+                RECOMMAND_HEIGHT,
+            ))
             .with_resizable(false)
             .with_window_icon(window_icon());
 
-        builder = unsafe { builder.with_parent_window(parent) };
+        attrs = unsafe { attrs.with_parent_window(parent) };
 
-        let window = builder.build(event_loop)?;
+        let window = event_loop.create_window(attrs)?;
+        let window = Arc::new(window);
 
-        let mut context = EguiWinitWgpuContext::new(&window, event_loop)?;
+        let mut context = EguiWinitWgpuContext::new(window.clone())?;
 
         let mut egui_ctx = context.context_mut();
 
         let is_dark = theme == Theme::Dark;
-        if egui_ctx.style().visuals.dark_mode != is_dark {
+        if (egui_ctx.theme() == egui::Theme::Dark) != is_dark {
             egui_ctx.set_visuals(if is_dark {
                 Visuals::dark()
             } else {
@@ -55,7 +58,7 @@ impl WindowExt<UserEvent> for AboutWindow {
     }
 
     fn handle_window_event(&mut self, event: &winit::event::WindowEvent) -> bool {
-        self.context.handle_window_event(event)
+        self.context.handle_window_event(&self.window, event)
     }
 
     fn on_resized(&mut self, width: u32, height: u32) {
@@ -67,8 +70,8 @@ impl WindowExt<UserEvent> for AboutWindow {
     }
 
     fn render(&mut self) {
-        self.context.render(&self.window, |ctx| {
-            CentralPanel::default().show(ctx, |ui| {
+        self.context.render(&self.window, |ui| {
+            CentralPanel::default().show(ui, |ui| {
                 let widget_size = ui.available_size();
                 let content_size =
                     widget_size.min(vec2(RECOMMAND_WIDTH as f32, RECOMMAND_HEIGHT as f32));
@@ -82,8 +85,9 @@ impl WindowExt<UserEvent> for AboutWindow {
                         content_size.y - padding * 2.0,
                     ),
                 );
+                let builder = UiBuilder::new().max_rect(rect);
 
-                ui.allocate_ui_at_rect(rect, |ui| {
+                ui.scope_builder(builder, |ui| {
                     ui.vertical_centered(|ui| {
                         ui.heading("WgShadertoy");
                         ui.strong(env!("CARGO_PKG_VERSION"));

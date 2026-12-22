@@ -6,28 +6,29 @@ use crate::{
     ui::{EditContext, Ui, UiState},
 };
 use anyhow::{bail, Result};
-use egui::ClippedPrimitive;
-use egui_wgpu::{renderer::ScreenDescriptor, Renderer};
+use egui::{ClippedPrimitive, Context};
+use egui_wgpu::{wgpu::DisplayAndWindowHandle, Renderer, RendererOptions, ScreenDescriptor};
 use egui_winit::State;
 use image::ColorType;
 use std::{
     fs::read,
     io::{self, Cursor},
     path::{Path, PathBuf},
+    sync::Arc,
     time::Instant,
 };
 use wgs_core::WgsData;
 use wgs_runtime_wgpu::{wgpu, Runtime, RuntimeExt, Viewport};
 use winit::{event::WindowEvent, event_loop::EventLoop, window::Window};
 
-pub struct Core {
+pub struct Core<'w> {
     cursor: [f32; 2],
     event_proxy: EventProxyWinit<UserEvent>,
     fps: Option<usize>,
     fps_counter: FpsCounter,
     has_validation_error: bool,
     preferences: Preferences,
-    runtime: Runtime,
+    runtime: Runtime<'w>,
     size: (f32, f32),
     state: State,
     status: AppStatus,
@@ -36,30 +37,29 @@ pub struct Core {
     ui_edit_context: EditContext,
     ui_renderer: Renderer,
     wgs_path: Option<PathBuf>,
+    window: Arc<Window>,
 }
 
-impl Core {
-    pub fn new<W>(
+impl<'w> Core<'w> {
+    pub fn new(
         event_loop: &EventLoop<UserEvent>,
-        w: &W,
+        window: Arc<Window>,
         width: f32,
         height: f32,
         scale_factor: f32,
-    ) -> Result<Self>
-    where
-        W: raw_window_handle::HasRawWindowHandle + raw_window_handle::HasRawDisplayHandle,
-    {
+    ) -> Result<Self> {
         let wgs = WgsData::default();
 
-        let viewport = Viewport {
-            x: width,
-            width: width / 2.0,
-            height,
-            ..Default::default()
-        };
-
-        let mut state = State::new(&event_loop);
-        state.set_pixels_per_point(scale_factor);
+        let context = Context::default();
+        let viewport_id = context.viewport_id();
+        let state = State::new(
+            context,
+            viewport_id,
+            &window,
+            Some(scale_factor),
+            None,
+            None,
+        );
 
         let mut ui = Ui::new();
 
@@ -72,10 +72,21 @@ impl Core {
             name: wgs.name(),
         };
 
-        let mut runtime = futures::executor::block_on(Runtime::new(w, wgs, Some(viewport)))?;
+        let viewport = Viewport {
+            x: width,
+            width: width / 2.0,
+            height,
+            ..Default::default()
+        };
+        let mut runtime =
+            futures::executor::block_on(Runtime::new(window.clone(), wgs, Some(viewport)))?;
         runtime.resize(width, height);
 
-        let ui_renderer = Renderer::new(runtime.device_ref(), runtime.format(), None, 1);
+        let ui_renderer = Renderer::new(
+            runtime.device_ref(),
+            runtime.format(),
+            RendererOptions::PREDICTABLE,
+        );
 
         let event_proxy = event_loop.create_proxy();
         let event_proxy = EventProxyWinit::from_proxy(event_proxy);
@@ -98,6 +109,7 @@ impl Core {
             ui_edit_context,
             ui_renderer,
             wgs_path: None,
+            window,
         })
     }
 
@@ -300,7 +312,7 @@ impl Core {
     }
 
     pub fn handle_window_event(&mut self, event: &WindowEvent) -> bool {
-        self.state.on_event(self.ui.context(), event).repaint
+        self.state.on_window_event(&self.window, event).repaint
     }
 
     pub fn preferences(&self) -> &Preferences {
@@ -323,14 +335,7 @@ impl Core {
         }
 
         if let Err(error) = self.render(window) {
-            match error.downcast_ref::<wgpu::SurfaceError>() {
-                Some(wgpu::SurfaceError::OutOfMemory) => {
-                    panic!("Swapchain error: {}. Rendering cannot continue.", error)
-                }
-                Some(_) | None => {
-                    log::warn!("Failed to render: {}", error);
-                }
-            }
+            log::warn!("Failed to render: {}", error);
         }
 
         if self.preferences.record_fps {
@@ -348,7 +353,7 @@ impl Core {
         self.size = (width, height);
 
         self.runtime.resize(width, height);
-        self.state.set_pixels_per_point(scale_factor);
+        // self.state.set_pixels_per_point(scale_factor);
     }
 
     pub fn update_cursor(&mut self, x: f32, y: f32) {
@@ -403,103 +408,105 @@ impl Core {
             self.runtime.render()?;
         }
 
-        {
-            let ui_state = UiState {
-                can_capture: self.runtime.is_capture_supported(),
-                file_saved: self.wgs_path.is_some(),
-                fps: self.fps,
-                is_paused: self.runtime.is_paused(),
-                status: self.status.clone(),
-                texture_addable: self.runtime.wgs().textures_ref().len() + 1
-                    < self.runtime.max_texture_count() as usize,
-            };
+        let ui_state = UiState {
+            can_capture: self.runtime.is_capture_supported(),
+            file_saved: self.wgs_path.is_some(),
+            fps: self.fps,
+            is_paused: self.runtime.is_paused(),
+            status: self.status.clone(),
+            texture_addable: self.runtime.wgs().textures_ref().len() + 1
+                < self.runtime.max_texture_count() as usize,
+        };
 
-            let raw_input = self.state.take_egui_input(window);
+        let raw_input = self.state.take_egui_input(window);
 
-            let full_output = self.ui.prepare(
-                raw_input,
-                &mut self.preferences,
-                &mut self.ui_edit_context,
-                &self.event_proxy,
-                ui_state,
+        let full_output = self.ui.prepare(
+            raw_input,
+            &mut self.preferences,
+            &mut self.ui_edit_context,
+            &self.event_proxy,
+            ui_state,
+        );
+
+        self.state
+            .handle_platform_output(window, full_output.platform_output);
+
+        let clipped_primitives = &self
+            .ui
+            .context()
+            .tessellate(full_output.shapes, full_output.pixels_per_point);
+
+        let viewport = Viewport {
+            width: half_width,
+            height: self.size.1,
+            ..Default::default()
+        };
+
+        let screen_descriptor = ScreenDescriptor {
+            size_in_pixels: [viewport.width as u32, viewport.height as u32],
+            pixels_per_point: window.scale_factor() as f32,
+        };
+
+        self.runtime.render_with(|device, queue, view| {
+            for (id, delta) in &full_output.textures_delta.set {
+                self.ui_renderer
+                    .update_texture(device, queue, *id, &delta.first().unwrap());
+            }
+
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("UI Encoder"),
+            });
+
+            let user_command_buffers = self.ui_renderer.update_buffers(
+                device,
+                queue,
+                &mut encoder,
+                clipped_primitives,
+                &screen_descriptor,
             );
 
-            self.state.handle_platform_output(
-                window,
-                self.ui.context(),
-                full_output.platform_output,
-            );
-
-            let clipped_primitives: &[ClippedPrimitive] =
-                &self.ui.context().tessellate(full_output.shapes);
-
-            let viewport = Viewport {
-                width: half_width,
-                height: self.size.1,
-                ..Default::default()
-            };
-
-            let screen_descriptor = ScreenDescriptor {
-                size_in_pixels: [viewport.width as u32, viewport.height as u32],
-                pixels_per_point: window.scale_factor() as f32,
-            };
-
-            self.runtime.render_with(|device, queue, view| {
-                for (id, delta) in &full_output.textures_delta.set {
-                    self.ui_renderer.update_texture(device, queue, *id, &delta);
-                }
-
-                let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("UI Encoder"),
+            {
+                let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Egui Main Render Pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
                 });
 
-                self.ui_renderer.update_buffers(
-                    device,
-                    queue,
-                    &mut encoder,
+                render_pass.set_viewport(
+                    viewport.x,
+                    viewport.y,
+                    viewport.width,
+                    viewport.height,
+                    viewport.min_depth,
+                    viewport.max_depth,
+                );
+
+                self.ui_renderer.render(
+                    &mut render_pass.forget_lifetime(),
                     clipped_primitives,
                     &screen_descriptor,
                 );
+            }
 
-                {
-                    let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                        label: Some("Egui Main Render Pass"),
-                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                            view,
-                            resolve_target: None,
-                            ops: wgpu::Operations {
-                                load: wgpu::LoadOp::Load,
-                                store: true,
-                            },
-                        })],
-                        depth_stencil_attachment: None,
-                    });
+            for id in &full_output.textures_delta.free {
+                self.ui_renderer.free_texture(id);
+            }
 
-                    render_pass.set_viewport(
-                        viewport.x,
-                        viewport.y,
-                        viewport.width,
-                        viewport.height,
-                        viewport.min_depth,
-                        viewport.max_depth,
-                    );
+            queue.submit(user_command_buffers.into_iter().chain([encoder.finish()]));
 
-                    self.ui_renderer.render(
-                        &mut render_pass,
-                        clipped_primitives,
-                        &screen_descriptor,
-                    );
-                }
-
-                queue.submit(Some(encoder.finish()));
-
-                for id in &full_output.textures_delta.free {
-                    self.ui_renderer.free_texture(id);
-                }
-
-                Ok(())
-            })?;
-        }
+            Ok(())
+        })?;
 
         self.runtime.frame_finish()?;
 

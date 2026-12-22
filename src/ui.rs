@@ -11,9 +11,9 @@ use crate::{
     shortcut::Shortcut,
 };
 use egui::{
-    menu, style::FontSelection, Align, Button, CentralPanel, Color32, ColorImage, Context,
-    FontData, FontDefinitions, FullOutput, Layout, RawInput, ScrollArea, TextEdit, TextureHandle,
-    TextureOptions, TopBottomPanel, Visuals,
+    style::FontSelection, Align, Button, CentralPanel, Color32, ColorImage, Context, FontData,
+    FontDefinitions, FullOutput, Layout, MenuBar, Panel, RawInput, ScrollArea, TextBuffer,
+    TextEdit, TextureHandle, TextureOptions, Visuals,
 };
 use highlight::{CodeTheme, Highlighter};
 use image_upload::ImageUpload;
@@ -80,8 +80,8 @@ impl Ui {
         event_proxy: &impl EventProxy<UserEvent>,
         state: UiState,
     ) -> FullOutput {
-        self.context.run(raw_input, |ctx| {
-            self.ui(ctx, preferences, edit_context, event_proxy, state);
+        self.context.run_ui(raw_input, |ui| {
+            self.ui(ui, preferences, edit_context, event_proxy, &state);
         })
     }
 
@@ -95,12 +95,14 @@ impl Ui {
 
     fn ui(
         &self,
-        ctx: &Context,
+        ui: &mut egui::Ui,
         preferences: &mut Preferences,
         edit_context: &mut EditContext,
         event_proxy: &impl EventProxy<UserEvent>,
-        state: UiState,
+        state: &UiState,
     ) {
+        let ctx = ui.ctx();
+
         if ctx.input_mut(|i| i.consume_shortcut(&self.shortcut.app_quit)) {
             event_proxy.send_event(UserEvent::Quit);
         }
@@ -123,15 +125,15 @@ impl Ui {
 
         let theme = CodeTheme::from_memory(ctx);
 
-        let mut layouter = |ui: &egui::Ui, string: &str, wrap_width: f32| {
-            let mut layout_job = self.highlighter.highlight(&theme, string);
+        let mut layouter = |ui: &egui::Ui, string: &dyn TextBuffer, wrap_width: f32| {
+            let mut layout_job = self.highlighter.highlight(&theme, string.as_str());
             layout_job.wrap.max_width = wrap_width;
 
-            ui.fonts(|f| f.layout_job(layout_job))
+            ui.fonts_mut(|f| f.layout_job(layout_job))
         };
 
         let is_dark = preferences.theme == Theme::Dark;
-        if ctx.style().visuals.dark_mode != is_dark {
+        if ui.visuals().dark_mode != is_dark {
             ctx.set_visuals(if is_dark {
                 Visuals::dark()
             } else {
@@ -139,8 +141,8 @@ impl Ui {
             });
         }
 
-        TopBottomPanel::top("menu").show(ctx, |ui| {
-            menu::bar(ui, |ui| {
+        Panel::top("menu").show(ui, |ui| {
+            MenuBar::new().ui(ui, |ui| {
                 ui.menu_button(fl!("menu_file"), |ui| {
                     if ui
                         .add(
@@ -150,8 +152,6 @@ impl Ui {
                         .clicked()
                     {
                         event_proxy.send_event(UserEvent::NewFile);
-
-                        ui.close_menu();
                     }
 
                     if ui
@@ -162,33 +162,23 @@ impl Ui {
                         .clicked()
                     {
                         event_proxy.send_event(UserEvent::OpenFile);
-
-                        ui.close_menu();
                     }
 
                     ui.menu_button(fl!("menu_open_examples"), |ui| {
                         if ui.button(Example::Default.description()).clicked() {
                             event_proxy.send_event(UserEvent::OpenExample(Example::Default));
-
-                            ui.close_menu();
                         }
 
                         if ui.button(Example::MouseInput.description()).clicked() {
                             event_proxy.send_event(UserEvent::OpenExample(Example::MouseInput));
-
-                            ui.close_menu();
                         }
 
                         if ui.button(Example::Texture.description()).clicked() {
                             event_proxy.send_event(UserEvent::OpenExample(Example::Texture));
-
-                            ui.close_menu();
                         }
 
                         if ui.button(Example::TwoTexture.description()).clicked() {
                             event_proxy.send_event(UserEvent::OpenExample(Example::TwoTexture));
-
-                            ui.close_menu();
                         }
                     });
 
@@ -202,8 +192,6 @@ impl Ui {
                         .clicked()
                     {
                         event_proxy.send_event(UserEvent::SaveFile);
-
-                        ui.close_menu();
                     }
 
                     if ui
@@ -215,8 +203,6 @@ impl Ui {
                         .clicked()
                     {
                         event_proxy.send_event(UserEvent::SaveFileAs);
-
-                        ui.close_menu();
                     }
 
                     ui.separator();
@@ -229,8 +215,6 @@ impl Ui {
                         .clicked()
                     {
                         event_proxy.send_event(UserEvent::Quit);
-
-                        ui.close_menu();
                     }
                 });
 
@@ -240,8 +224,6 @@ impl Ui {
 
                         if ui.button(fl!("menu_language_system")).clicked() {
                             select_system_locales();
-
-                            ui.close_menu();
                         }
 
                         ui.separator();
@@ -252,8 +234,6 @@ impl Ui {
                                 .clicked()
                             {
                                 select_locales(&[language.id]);
-
-                                ui.close_menu();
                             }
                         }
                     });
@@ -268,9 +248,7 @@ impl Ui {
                                 fl!("menu_theme_light"),
                             )
                             .clicked()
-                        {
-                            ui.close_menu();
-                        }
+                        {}
 
                         if ui
                             .radio_value(
@@ -279,30 +257,24 @@ impl Ui {
                                 fl!("menu_theme_dark"),
                             )
                             .clicked()
-                        {
-                            ui.close_menu();
-                        }
+                        {}
                     });
 
                     if ui
                         .checkbox(&mut preferences.record_fps, fl!("menu_record_fps"))
                         .clicked()
-                    {
-                        ui.close_menu();
-                    }
+                    {}
                 });
 
                 ui.menu_button(fl!("menu_help"), |ui| {
                     if ui.button(fl!("menu_about")).clicked() {
                         event_proxy.send_event(UserEvent::OpenAbout);
-
-                        ui.close_menu();
                     }
                 });
             });
         });
 
-        TopBottomPanel::bottom("status").show(ctx, |ui| {
+        Panel::bottom("status").show(ui, |ui| {
             ui.horizontal(|ui| {
                 if let Some(fps) = state.fps {
                     ui.label(format!("{}fps", fps));
@@ -310,7 +282,7 @@ impl Ui {
                     ui.separator();
                 }
 
-                match state.status {
+                match &state.status {
                     AppStatus::Info(message) => {
                         ui.label(message);
                     }
@@ -339,7 +311,7 @@ impl Ui {
             });
         });
 
-        CentralPanel::default().show(ctx, |ui| {
+        CentralPanel::default().show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.set_max_width(ui.available_width() / 2.0);
 
@@ -434,7 +406,7 @@ impl Ui {
                             .desired_width(ui.available_width() / 2.0 - 16.0);
 
                         let font_id = FontSelection::default().resolve(ui.style());
-                        let row_height = self.context.fonts(|fonts| fonts.row_height(&font_id));
+                        let row_height = self.context.fonts_mut(|fonts| fonts.row_height(&font_id));
 
                         let editor = editor
                             .desired_rows((ui.available_height() / row_height) as usize)

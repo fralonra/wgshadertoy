@@ -1,10 +1,12 @@
-use egui::{vec2, widget_text::WidgetTextGalley, TextStyle, Ui, Vec2, WidgetText};
+use std::sync::Arc;
+
+use egui::{vec2, Galley, TextStyle, Ui, Vec2, WidgetText};
 
 pub fn layout_text_widget(
     ui: &mut Ui,
     text: impl Into<WidgetText>,
     padding: Vec2,
-) -> (WidgetTextGalley, Vec2) {
+) -> (Arc<Galley>, Vec2) {
     let total_padding = padding + padding;
 
     let text: WidgetText = text.into();
