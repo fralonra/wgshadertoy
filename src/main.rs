@@ -3,9 +3,7 @@
 #[macro_use]
 mod macros;
 
-mod about;
 mod app;
-mod core;
 mod egui_winit_wgpu_context;
 mod event;
 mod example;
@@ -18,14 +16,12 @@ mod shortcut;
 mod ui;
 mod window;
 mod window_icon;
+mod windows;
 
 fn main() {
     env_logger::init();
 
-    match app::App::new() {
-        Ok(app) => app.run(),
-        Err(err) => {
-            log::error!("Failed to initialize WgShadertoy: {}", err);
-        }
+    if let Err(err) = app::run_app() {
+        log::error!("Failed to initialize WgShadertoy: {}", err);
     }
 }

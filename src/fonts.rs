@@ -1,4 +1,4 @@
-use egui::{FontData, FontDefinitions, FontFamily};
+use egui::{Context, FontData, FontDefinitions, FontFamily};
 use font_kit::{
     family_name::FamilyName, handle::Handle, properties::Properties, source::SystemSource,
 };
@@ -188,4 +188,16 @@ pub fn load_system_font(font_def: &mut FontDefinitions) {
             log::warn!("Failed to load suitable fonts for {} script", script);
         }
     }
+}
+
+pub fn setup_fonts(ctx: &Context, extra_fonts: Vec<(&str, FontData)>) {
+    let mut fonts = FontDefinitions::default();
+
+    load_system_font(&mut fonts);
+
+    for (font_name, font_data) in extra_fonts {
+        load_font(&mut fonts, font_name, font_data)
+    }
+
+    ctx.set_fonts(fonts);
 }

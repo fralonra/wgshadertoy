@@ -1,26 +1,69 @@
-use crate::preferences::Theme;
+use std::sync::Arc;
+
 use anyhow::Result;
+use egui::{FontData, Theme, Visuals};
 use raw_window_handle::RawWindowHandle;
-use winit::{event::WindowEvent, event_loop::ActiveEventLoop, window::WindowId};
+use winit::{
+    event::WindowEvent,
+    event_loop::{ActiveEventLoop, EventLoopProxy},
+    window::{Window, WindowAttributes},
+};
+
+use crate::{egui_winit_wgpu_context::EguiWinitWgpuContext, event::UserEvent, fonts::setup_fonts};
 
 pub trait WindowExt {
     fn new(
-        event_loop: &ActiveEventLoop,
         parent: Option<RawWindowHandle>,
+        event_loop: &ActiveEventLoop,
         theme: Theme,
     ) -> Result<Self>
     where
         Self: Sized;
 
-    fn handle_window_event(&mut self, event: &WindowEvent) -> bool;
+    fn handle_user_event(
+        &mut self,
+        _event: &UserEvent,
+        _proxy: &EventLoopProxy<UserEvent>,
+    ) -> bool {
+        false
+    }
 
-    fn on_resized(&mut self, width: u32, height: u32);
+    fn handle_window_event(&mut self, _event: &WindowEvent) -> bool {
+        false
+    }
 
-    fn on_scaled(&mut self, scale_factor: f32);
+    fn render(&mut self, proxy: &EventLoopProxy<UserEvent>);
 
-    fn render(&mut self);
+    fn window(&self) -> &Window;
+}
 
-    fn request_redraw(&self);
+pub fn create_context(
+    window: Arc<Window>,
+    theme: Theme,
+    extra_fonts: Vec<(&str, FontData)>,
+) -> Result<EguiWinitWgpuContext> {
+    let context = EguiWinitWgpuContext::new(window)?;
 
-    fn window_id(&self) -> WindowId;
+    let egui_ctx = context.context();
+    egui_ctx.set_visuals(if theme == Theme::Dark {
+        Visuals::dark()
+    } else {
+        Visuals::light()
+    });
+
+    setup_fonts(&egui_ctx, extra_fonts);
+
+    Ok(context)
+}
+
+pub fn create_window(
+    parent: Option<RawWindowHandle>,
+    event_loop: &ActiveEventLoop,
+    mut window_attributes: WindowAttributes,
+) -> Result<Window> {
+    if parent.is_some() {
+        window_attributes = unsafe { window_attributes.with_parent_window(parent) };
+    }
+
+    Ok(event_loop.create_window(window_attributes)?)
 }

@@ -1,12 +1,14 @@
 use anyhow::Result;
-use egui::{ClippedPrimitive, Context, Ui};
+use egui::{
+    epaint::ClippedShape, ClippedPrimitive, ColorImage, Context, FullOutput, PlatformOutput,
+    TextureHandle, TextureOptions, Ui,
+};
 use egui_wgpu::{winit::Painter, RendererOptions, WgpuConfiguration};
-use egui_winit::State;
-use std::{num::NonZeroU32, sync::Arc};
+use egui_winit::{pixels_per_point, EventResponse, State};
+use std::sync::Arc;
 use winit::{event::WindowEvent, window::Window};
 
 pub struct EguiWinitWgpuContext {
-    context: Context,
     painter: Painter,
     state: State,
 }
@@ -27,7 +29,7 @@ impl EguiWinitWgpuContext {
         futures::executor::block_on(painter.set_window(viewport_id, Some(window.clone())))?;
 
         let state = State::new(
-            context.clone(),
+            context,
             viewport_id,
             window.as_ref(),
             Some(window.scale_factor() as f32),
@@ -35,52 +37,77 @@ impl EguiWinitWgpuContext {
             painter.max_texture_side(),
         );
 
-        Ok(Self {
-            context,
-            painter,
-            state,
-        })
+        Ok(Self { painter, state })
     }
 
-    pub fn context_mut(&mut self) -> &mut Context {
-        &mut self.context
+    pub fn context(&self) -> &Context {
+        self.state.egui_ctx()
     }
 
-    pub fn handle_window_event(&mut self, window: &Window, event: &WindowEvent) -> bool {
-        self.state.on_window_event(window, event).repaint
+    pub fn handle_platform_output(&mut self, window: &Window, platform_output: PlatformOutput) {
+        self.state.handle_platform_output(window, platform_output);
     }
 
-    pub fn on_resized(&mut self, width: u32, height: u32) {
-        self.painter.on_window_resized(
-            self.context.viewport_id(),
-            NonZeroU32::new(width).unwrap(),
-            NonZeroU32::new(height).unwrap(),
-        );
+    pub fn handle_window_event(&mut self, window: &Window, event: &WindowEvent) -> EventResponse {
+        match event {
+            WindowEvent::Resized(physical_size) => {
+                self.painter.on_window_resized(
+                    self.state.egui_ctx().viewport_id(),
+                    physical_size.width.try_into().unwrap(),
+                    physical_size.height.try_into().unwrap(),
+                );
+            }
+            _ => {}
+        }
+        self.state.on_window_event(window, event)
     }
 
-    pub fn on_scaled(&mut self, scale_factor: f32) {
-        self.context.set_zoom_factor(scale_factor);
+    pub fn load_texture(&self, width: u32, height: u32, data: &[u8]) -> TextureHandle {
+        self.state.egui_ctx().load_texture(
+            "debug",
+            Arc::new(ColorImage::from_rgba_unmultiplied(
+                [width as usize, height as usize],
+                &data,
+            )),
+            TextureOptions::LINEAR,
+        )
     }
 
-    pub fn render(&mut self, window: &Arc<Window>, mut run_ui: impl FnMut(&mut Ui)) {
+    pub fn prepare_full_output(
+        &mut self,
+        window: &Window,
+        run_ui: impl FnMut(&mut Ui),
+    ) -> FullOutput {
         let raw_input = self.state.take_egui_input(window);
 
-        let mut full_output = self.context.run_ui(raw_input, |ui| {
-            run_ui(ui);
-        });
+        self.state.egui_ctx().run_ui(raw_input, run_ui)
+    }
 
-        self.state
-            .handle_platform_output(window, full_output.platform_output);
+    pub fn prepare_render_stuff(
+        &mut self,
+        window: &Window,
+        shapes: Vec<ClippedShape>,
+    ) -> (f32, Vec<ClippedPrimitive>) {
+        let context = self.state.egui_ctx();
+        let pixels_per_point = pixels_per_point(context, window);
+        let clipped_primitives = context.tessellate(shapes, pixels_per_point);
 
-        let clipped_primitives: &[ClippedPrimitive] = &self
-            .context
-            .tessellate(full_output.shapes, full_output.pixels_per_point);
+        (pixels_per_point, clipped_primitives)
+    }
 
+    pub fn render_to_window(&mut self, window: &Arc<Window>, run_ui: impl FnMut(&mut Ui)) {
+        let mut full_output = self.prepare_full_output(window, run_ui);
+        let (pixels_per_point, clipped_primitives) =
+            self.prepare_render_stuff(window, full_output.shapes);
+
+        self.handle_platform_output(window, full_output.platform_output);
+
+        let context = self.state.egui_ctx();
         self.painter.paint_and_update_textures(
-            self.context.viewport_id(),
-            window.scale_factor() as f32,
+            context.viewport_id(),
+            pixels_per_point,
             egui::Color32::BLACK.to_normalized_gamma_f32(),
-            clipped_primitives,
+            &clipped_primitives,
             &mut full_output.textures_delta,
             vec![],
             window,

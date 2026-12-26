@@ -4,7 +4,6 @@ name = "wgshadertoy"
 version = "0.3.3"
 homepage = "https://github.com/fralonra/wgshadertoy"
 
-
 [dependencies]
 anyhow = "1.0"
 egui = "0.38"

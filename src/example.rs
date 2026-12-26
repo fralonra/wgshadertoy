@@ -7,7 +7,7 @@ pub enum Example {
 }
 
 impl Example {
-    pub fn data(self) -> &'static [u8] {
+    pub fn data(&self) -> &'static [u8] {
         match self {
             Self::Default => include_bytes!("../examples/default.wgs"),
             Self::MouseInput => include_bytes!("../examples/mouse_input.wgs"),
@@ -16,7 +16,7 @@ impl Example {
         }
     }
 
-    pub fn description(self) -> &'static str {
+    pub fn description(&self) -> &'static str {
         match self {
             Self::Default => "Default",
             Self::MouseInput => "Mouse Input",
