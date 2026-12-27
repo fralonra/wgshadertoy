@@ -24,6 +24,6 @@ material-icons = { git = "https://github.com/fschutt/material-icons.git" }
 raw-window-handle = "0.6"
 rfd = "0.10"
 rust-embed = "8.0"
-wgs_core = "0.1"
+wgs_core = "0.1.3"
 wgs_runtime_wgpu = "0.1.3"
 winit = "0.30"
