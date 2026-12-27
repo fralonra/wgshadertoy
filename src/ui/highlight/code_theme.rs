@@ -37,22 +37,22 @@ impl CodeTheme {
     }
 
     pub fn dark() -> Self {
-        let font_id = FontId::monospace(16.0);
+        let font_id = code_font();
         let formats = [
             // Comment: #8b949e
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(139, 148, 158)),
+            code_text_format(font_id.clone(), Color32::from_rgb(139, 148, 158)),
             // Function: #d2a8ff
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(210, 168, 255)),
+            code_text_format(font_id.clone(), Color32::from_rgb(210, 168, 255)),
             // KeywordOther: #ff7b72
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(255, 123, 114)),
+            code_text_format(font_id.clone(), Color32::from_rgb(255, 123, 114)),
             // KeywordType: #ff7b72
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(255, 123, 114)),
+            code_text_format(font_id.clone(), Color32::from_rgb(255, 123, 114)),
             // Literal: #c9d1d9
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(201, 209, 217)),
+            code_text_format(font_id.clone(), Color32::from_rgb(201, 209, 217)),
             // Numeric: #79c0ff
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(121, 192, 255)),
+            code_text_format(font_id.clone(), Color32::from_rgb(121, 192, 255)),
             // Whitespace,
-            TextFormat::simple(font_id.clone(), Color32::TRANSPARENT),
+            code_text_format(font_id.clone(), Color32::TRANSPARENT),
         ];
 
         Self {
@@ -62,22 +62,22 @@ impl CodeTheme {
     }
 
     pub fn light() -> Self {
-        let font_id = FontId::monospace(16.0);
+        let font_id = code_font();
         let formats = [
             // Comment: #6a737d
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(106, 115, 125)),
+            code_text_format(font_id.clone(), Color32::from_rgb(106, 115, 125)),
             // Function #6f42c1
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(111, 66, 193)),
+            code_text_format(font_id.clone(), Color32::from_rgb(111, 66, 193)),
             // KeywordOther: #d73a49
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(215, 58, 73)),
+            code_text_format(font_id.clone(), Color32::from_rgb(215, 58, 73)),
             // KeywordType: #d73a49
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(215, 58, 73)),
+            code_text_format(font_id.clone(), Color32::from_rgb(215, 58, 73)),
             // Literal: #24292e
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(36, 41, 46)),
+            code_text_format(font_id.clone(), Color32::from_rgb(36, 41, 46)),
             // Numeric: #005cc5
-            TextFormat::simple(font_id.clone(), Color32::from_rgb(0, 92, 197)),
+            code_text_format(font_id.clone(), Color32::from_rgb(0, 92, 197)),
             // Whitespace,
-            TextFormat::simple(font_id.clone(), Color32::TRANSPARENT),
+            code_text_format(font_id.clone(), Color32::TRANSPARENT),
         ];
 
         Self {
@@ -97,4 +97,16 @@ impl CodeTheme {
     //         ctx.data_mut(|d| d.insert_persisted(egui::Id::unique("light"), self));
     //     }
     // }
+}
+
+pub fn code_font() -> FontId {
+    FontId::monospace(16.0)
+}
+
+fn code_text_format(font_id: FontId, color: Color32) -> TextFormat {
+    TextFormat {
+        font_id,
+        color,
+        ..Default::default()
+    }
 }

@@ -1,7 +1,7 @@
 mod code_theme;
 mod token_type;
 
-pub use code_theme::CodeTheme;
+pub use code_theme::{code_font, CodeTheme};
 use egui::{cache::ComputerMut, text::LayoutJob};
 use token_type::TokenType;
 

@@ -7,14 +7,14 @@ use crate::{
     i18n::{select_locales, select_system_locales, LANGUAGES},
     preferences::Preferences,
     shortcut::Shortcut,
-    ui::{CodeTheme, Highlighter, ImageUpload},
+    ui::{code_font, CodeTheme, Highlighter, ImageUpload},
     window::{create_context_with_runtime, create_window, WindowExt},
     window_icon::window_icon,
 };
 use anyhow::{bail, Result};
 use egui::{
-    vec2, Align, Button, CentralPanel, Color32, FontData, FontSelection, Layout, MenuBar, Panel,
-    ScrollArea, TextBuffer, TextEdit, TextureHandle, Theme, Vec2, Visuals,
+    vec2, Align, Button, CentralPanel, Color32, FontData, Layout, MenuBar, Panel, ScrollArea,
+    TextBuffer, TextEdit, TextureHandle, Theme, Vec2, Visuals,
 };
 use egui_wgpu::{
     wgpu::{self, rwh::RawWindowHandle},
@@ -495,6 +495,8 @@ impl MainWindow<'_> {
                     });
                 }
 
+                ui.spacing_mut().button_padding = vec2(4.0, -1.0);
+
                 Panel::top("menu").show(ui, |ui| {
                     MenuBar::new().ui(ui, |ui| {
                         ui.menu_button(fl!("menu_file"), |ui| {
@@ -633,6 +635,8 @@ impl MainWindow<'_> {
 
                 Panel::bottom("status").show(ui, |ui| {
                     ui.horizontal(|ui| {
+                        ui.set_height(28.0);
+
                         if let Some(fps) = self.fps {
                             ui.label(format!("{}fps", fps));
 
@@ -719,10 +723,8 @@ impl MainWindow<'_> {
                                 UserEvent::Pause
                             });
                         }
-                    });
 
-                    ui.horizontal_wrapped(|ui| {
-                        ui.set_max_width(ui.available_width() / 2.0);
+                        ui.separator();
 
                         ui.label(format!("{}: ", fl!("edit_name")));
                         ui.text_edit_singleline(&mut self.edit_context.name);
@@ -759,11 +761,12 @@ impl MainWindow<'_> {
 
                         ScrollArea::vertical().show(ui, |ui| {
                             ui.with_layout(Layout::top_down(Align::LEFT), |ui| {
+                                let font_id = code_font();
                                 let editor = TextEdit::multiline(&mut self.edit_context.frag)
                                     .code_editor()
+                                    .font(font_id.clone())
                                     .desired_width(ui.available_width() / 2.0 - 16.0);
 
-                                let font_id = FontSelection::default().resolve(ui.style());
                                 let row_height =
                                     ui.ctx().fonts_mut(|fonts| fonts.row_height(&font_id));
 
