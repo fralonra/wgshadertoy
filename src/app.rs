@@ -32,11 +32,7 @@ impl ApplicationHandler<UserEvent> for App {
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
-        let Some(main_window) = self
-            .main_window_id
-            .map(|id| self.windows.get_mut(&id))
-            .flatten()
-        else {
+        let Some(main_window) = self.main_window_id.and_then(|id| self.windows.get_mut(&id)) else {
             panic!("Failed to find main window. Existing.");
         };
 
@@ -54,8 +50,6 @@ impl ApplicationHandler<UserEvent> for App {
                 self.windows.clear();
 
                 event_loop.exit();
-
-                return;
             }
             _ => {}
         }

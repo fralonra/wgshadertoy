@@ -159,7 +159,7 @@ pub fn load_system_font(font_def: &mut FontDefinitions) {
         }
 
         for font_name in fonts {
-            if font_def.font_data.contains_key(&font_name.to_string()) {
+            if font_def.font_data.contains_key(*font_name) {
                 script_font_loaded = true;
 
                 break;

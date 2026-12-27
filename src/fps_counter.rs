@@ -20,7 +20,7 @@ impl FpsCounter {
         while self
             .frames
             .front()
-            .map_or(false, |t| t < &one_second_from_now)
+            .is_some_and(|t| t < &one_second_from_now)
         {
             self.frames.pop_front();
         }

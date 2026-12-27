@@ -45,92 +45,89 @@ impl<'a> Widget for ImageUpload<'a> {
                     StrokeKind::Middle,
                 );
 
-                if self.editable || self.removable {
-                    if ui.rect_contains_pointer(rect) {
-                        ui.put(rect, |ui: &mut Ui| {
-                            ui.painter().rect_filled(
-                                rect,
-                                self.rounding,
-                                Color32::from_rgba_premultiplied(20, 20, 20, 180),
+                if (self.editable || self.removable) && ui.rect_contains_pointer(rect) {
+                    ui.put(rect, |ui: &mut Ui| {
+                        ui.painter().rect_filled(
+                            rect,
+                            self.rounding,
+                            Color32::from_rgba_premultiplied(20, 20, 20, 180),
+                        );
+
+                        let mut content_size = Vec2::default();
+                        let button_padding = ui.spacing().button_padding;
+
+                        if self.editable {
+                            let (_text, size) = layout_text_widget(
+                                ui,
+                                icon_to_char(Icon::Edit).to_string(),
+                                button_padding,
                             );
 
-                            let mut content_size = Vec2::default();
-                            let button_padding = ui.spacing().button_padding;
+                            content_size += size;
+                        }
 
-                            if self.editable {
-                                let (_text, size) = layout_text_widget(
-                                    ui,
-                                    icon_to_char(Icon::Edit).to_string(),
-                                    button_padding,
-                                );
-
-                                content_size += size;
-                            }
-
-                            if self.removable {
-                                let (_text, size) = layout_text_widget(
-                                    ui,
-                                    icon_to_char(Icon::Delete).to_string(),
-                                    button_padding,
-                                );
-
-                                content_size += size;
-                            }
-
-                            let button_count = if self.editable && self.removable {
-                                2.0
-                            } else {
-                                1.0
-                            };
-
-                            let item_spacing = ui.spacing().item_spacing;
-                            let content_size = vec2(
-                                content_size[0] + (button_count - 1.0) * item_spacing.x,
-                                content_size[1],
+                        if self.removable {
+                            let (_text, size) = layout_text_widget(
+                                ui,
+                                icon_to_char(Icon::Delete).to_string(),
+                                button_padding,
                             );
 
-                            let content_rect = Rect::from_center_size(rect.center(), content_size);
-                            let builder = UiBuilder::new().max_rect(content_rect);
+                            content_size += size;
+                        }
 
-                            ui.scope_builder(builder, |ui| {
-                                ui.horizontal_centered(|ui| {
-                                    if self.editable {
-                                        let resp = ui.button(icon_to_char(Icon::Edit).to_string());
+                        let button_count = if self.editable && self.removable {
+                            2.0
+                        } else {
+                            1.0
+                        };
 
-                                        let resp = if !self.edit_hint.is_empty() {
-                                            resp.on_hover_text(self.edit_hint)
-                                        } else {
-                                            resp
-                                        };
+                        let item_spacing = ui.spacing().item_spacing;
+                        let content_size = vec2(
+                            content_size[0] + (button_count - 1.0) * item_spacing.x,
+                            content_size[1],
+                        );
 
-                                        if resp.clicked() {
-                                            if let Some(on_edit) = self.on_edit {
-                                                on_edit();
-                                            }
+                        let content_rect = Rect::from_center_size(rect.center(), content_size);
+                        let builder = UiBuilder::new().max_rect(content_rect);
+
+                        ui.scope_builder(builder, |ui| {
+                            ui.horizontal_centered(|ui| {
+                                if self.editable {
+                                    let resp = ui.button(icon_to_char(Icon::Edit).to_string());
+
+                                    let resp = if !self.edit_hint.is_empty() {
+                                        resp.on_hover_text(self.edit_hint)
+                                    } else {
+                                        resp
+                                    };
+
+                                    if resp.clicked() {
+                                        if let Some(on_edit) = self.on_edit {
+                                            on_edit();
                                         }
                                     }
+                                }
 
-                                    if self.removable {
-                                        let resp =
-                                            ui.button(icon_to_char(Icon::Delete).to_string());
+                                if self.removable {
+                                    let resp = ui.button(icon_to_char(Icon::Delete).to_string());
 
-                                        let resp = if !self.remove_hint.is_empty() {
-                                            resp.on_hover_text(self.remove_hint)
-                                        } else {
-                                            resp
-                                        };
+                                    let resp = if !self.remove_hint.is_empty() {
+                                        resp.on_hover_text(self.remove_hint)
+                                    } else {
+                                        resp
+                                    };
 
-                                        if resp.clicked() {
-                                            if let Some(on_remove) = self.on_remove {
-                                                on_remove();
-                                            }
+                                    if resp.clicked() {
+                                        if let Some(on_remove) = self.on_remove {
+                                            on_remove();
                                         }
                                     }
-                                });
-                            })
-                            .response
-                        });
-                    }
+                                }
+                            });
+                        })
+                        .response
+                    });
                 }
             }
             None => {
@@ -174,10 +171,10 @@ impl<'a> ImageUpload<'a> {
         }
     }
 
-    pub fn editable(mut self, editable: bool) -> Self {
-        self.editable = editable;
-        self
-    }
+    // pub fn editable(mut self, editable: bool) -> Self {
+    //     self.editable = editable;
+    //     self
+    // }
 
     pub fn edit_hint(mut self, edit_hint: impl Into<WidgetText>) -> Self {
         self.edit_hint = edit_hint.into();
@@ -194,23 +191,23 @@ impl<'a> ImageUpload<'a> {
         self
     }
 
-    pub fn removable(mut self, removable: bool) -> Self {
-        self.removable = removable;
-        self
-    }
+    // pub fn removable(mut self, removable: bool) -> Self {
+    //     self.removable = removable;
+    //     self
+    // }
 
     pub fn remove_hint(mut self, remove_hint: impl Into<WidgetText>) -> Self {
         self.remove_hint = remove_hint.into();
         self
     }
 
-    pub fn rounding(mut self, rounding: f32) -> Self {
-        self.rounding = rounding;
-        self
-    }
+    // pub fn rounding(mut self, rounding: f32) -> Self {
+    //     self.rounding = rounding;
+    //     self
+    // }
 
-    pub fn size(mut self, size: f32) -> Self {
-        self.size = size;
-        self
-    }
+    // pub fn size(mut self, size: f32) -> Self {
+    //     self.size = size;
+    //     self
+    // }
 }

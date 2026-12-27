@@ -1,5 +1,5 @@
 use super::TokenType;
-use egui::{Color32, Context, FontId, Style, TextFormat, Theme};
+use egui::{Color32, Context, FontId, TextFormat, Theme};
 
 #[derive(Clone, Hash, PartialEq)]
 pub struct CodeTheme {
@@ -14,13 +14,13 @@ impl Default for CodeTheme {
 }
 
 impl CodeTheme {
-    pub fn from_style(style: &Style) -> Self {
-        if style.visuals.dark_mode {
-            Self::dark()
-        } else {
-            Self::light()
-        }
-    }
+    // pub fn from_style(style: &Style) -> Self {
+    //     if style.visuals.dark_mode {
+    //         Self::dark()
+    //     } else {
+    //         Self::light()
+    //     }
+    // }
 
     pub fn from_memory(ctx: &Context) -> Self {
         if ctx.theme() == Theme::Dark {
@@ -90,11 +90,11 @@ impl CodeTheme {
         self.formats[token_type as usize].clone()
     }
 
-    pub fn store_in_memory(self, ctx: &Context) {
-        if self.dark_mode {
-            ctx.data_mut(|d| d.insert_persisted(egui::Id::new("dark"), self));
-        } else {
-            ctx.data_mut(|d| d.insert_persisted(egui::Id::new("light"), self));
-        }
-    }
+    // pub fn store_in_memory(self, ctx: &Context) {
+    //     if self.dark_mode {
+    //         ctx.data_mut(|d| d.insert_persisted(egui::Id::unique("dark"), self));
+    //     } else {
+    //         ctx.data_mut(|d| d.insert_persisted(egui::Id::unique("light"), self));
+    //     }
+    // }
 }

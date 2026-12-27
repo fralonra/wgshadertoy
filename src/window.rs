@@ -51,7 +51,7 @@ pub fn create_context(
         Visuals::light()
     });
 
-    setup_fonts(&egui_ctx, extra_fonts);
+    setup_fonts(egui_ctx, extra_fonts);
 
     Ok(context)
 }

@@ -49,15 +49,12 @@ impl EguiWinitWgpuContext {
     }
 
     pub fn handle_window_event(&mut self, window: &Window, event: &WindowEvent) -> EventResponse {
-        match event {
-            WindowEvent::Resized(physical_size) => {
-                self.painter.on_window_resized(
-                    self.state.egui_ctx().viewport_id(),
-                    physical_size.width.try_into().unwrap(),
-                    physical_size.height.try_into().unwrap(),
-                );
-            }
-            _ => {}
+        if let WindowEvent::Resized(physical_size) = event {
+            self.painter.on_window_resized(
+                self.state.egui_ctx().viewport_id(),
+                physical_size.width.try_into().unwrap(),
+                physical_size.height.try_into().unwrap(),
+            );
         }
         self.state.on_window_event(window, event)
     }
@@ -67,7 +64,7 @@ impl EguiWinitWgpuContext {
             "debug",
             Arc::new(ColorImage::from_rgba_unmultiplied(
                 [width as usize, height as usize],
-                &data,
+                data,
             )),
             TextureOptions::LINEAR,
         )

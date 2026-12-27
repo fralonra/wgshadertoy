@@ -34,7 +34,7 @@ where
     match write(path, contents) {
         Ok(_) => {}
         Err(err) => {
-            log::warn!("{}", format!("Failed to write file: {}", err));
+            log::warn!("Failed to write file: {}", err);
         }
     }
 }

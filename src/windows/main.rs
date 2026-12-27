@@ -180,7 +180,7 @@ impl WindowExt for MainWindow<'_> {
                             self.runtime.change_texture(*index, width, height, data);
                         }
                         Err(err) => {
-                            log::error!("{}", format!("Failed to open texture: {}", err));
+                            log::error!("Failed to open texture: {}", err);
 
                             self.change_status(AppStatus::Error(format!(
                                 "{}: {}",
@@ -214,7 +214,7 @@ impl WindowExt for MainWindow<'_> {
                     self.window.set_title(&self.format_title());
                 }
                 Err(err) => {
-                    log::error!("{}", format!("Failed to open example: {}", err));
+                    log::error!("Failed to open example: {}", err);
 
                     self.change_status(AppStatus::Error(format!(
                         "{}: {}",
@@ -236,7 +236,7 @@ impl WindowExt for MainWindow<'_> {
                             self.window.set_title(&self.format_title());
                         }
                         Err(err) => {
-                            log::error!("{}", format!("Failed to open file: {}", err));
+                            log::error!("Failed to open file: {}", err);
 
                             self.change_status(AppStatus::Error(format!(
                                 "{}: {}",
@@ -255,7 +255,7 @@ impl WindowExt for MainWindow<'_> {
                             self.runtime.add_texture(width, height, data);
                         }
                         Err(err) => {
-                            log::error!("{}", format!("Failed to open texture: {}", err));
+                            log::error!("Failed to open texture: {}", err);
 
                             self.change_status(AppStatus::Error(format!(
                                 "{}: {}",
@@ -369,7 +369,7 @@ impl WindowExt for MainWindow<'_> {
             return true;
         }
 
-        let resp = self.context.handle_window_event(&self.window, &event);
+        let resp = self.context.handle_window_event(&self.window, event);
         if resp.repaint {
             self.window.request_redraw();
         }
@@ -456,7 +456,7 @@ impl MainWindow<'_> {
     }
 
     fn remove_texture(&mut self, index: usize) {
-        self.textures.remove(index);
+        let _ = self.textures.remove(index);
     }
 
     fn render_impl(&mut self, proxy: &EventLoopProxy<UserEvent>) -> Result<()> {
@@ -504,7 +504,7 @@ impl MainWindow<'_> {
                                 ))
                                 .clicked()
                             {
-                                proxy.send_event(UserEvent::NewFile);
+                                let _ = proxy.send_event(UserEvent::NewFile);
                             }
 
                             if ui
@@ -513,12 +513,13 @@ impl MainWindow<'_> {
                                 ))
                                 .clicked()
                             {
-                                proxy.send_event(UserEvent::OpenFile);
+                                let _ = proxy.send_event(UserEvent::OpenFile);
                             }
 
                             ui.menu_button(fl!("menu_open_examples"), |ui| {
                                 if ui.button(Example::Default.description()).clicked() {
-                                    proxy.send_event(UserEvent::OpenExample(Example::Default));
+                                    let _ =
+                                        proxy.send_event(UserEvent::OpenExample(Example::Default));
                                 }
 
                                 if ui.button(Example::MouseInput.description()).clicked() {
@@ -527,7 +528,8 @@ impl MainWindow<'_> {
                                 }
 
                                 if ui.button(Example::Texture.description()).clicked() {
-                                    proxy.send_event(UserEvent::OpenExample(Example::Texture));
+                                    let _ =
+                                        proxy.send_event(UserEvent::OpenExample(Example::Texture));
                                 }
 
                                 if ui.button(Example::TwoTexture.description()).clicked() {
@@ -544,7 +546,7 @@ impl MainWindow<'_> {
                                 ))
                                 .clicked()
                             {
-                                proxy.send_event(UserEvent::SaveFile);
+                                let _ = proxy.send_event(UserEvent::SaveFile);
                             }
 
                             if ui
@@ -553,7 +555,7 @@ impl MainWindow<'_> {
                                 ))
                                 .clicked()
                             {
-                                proxy.send_event(UserEvent::SaveFileAs);
+                                let _ = proxy.send_event(UserEvent::SaveFileAs);
                             }
 
                             ui.separator();
@@ -564,7 +566,7 @@ impl MainWindow<'_> {
                                 ))
                                 .clicked()
                             {
-                                proxy.send_event(UserEvent::Quit);
+                                let _ = proxy.send_event(UserEvent::Quit);
                             }
                         });
 
@@ -573,7 +575,9 @@ impl MainWindow<'_> {
                                 ui.set_width(250.0);
 
                                 if ui.button(fl!("menu_language_system")).clicked() {
-                                    select_system_locales();
+                                    if let Err(err) = select_system_locales() {
+                                        log::error!("Failed to change locale to system: {}", err);
+                                    }
                                 }
 
                                 ui.separator();
@@ -583,7 +587,13 @@ impl MainWindow<'_> {
                                         .button(format!("{} [{}]", language.label, language.id))
                                         .clicked()
                                     {
-                                        select_locales(&[language.id]);
+                                        if let Err(err) = select_locales(&[language.id]) {
+                                            log::error!(
+                                                "Failed to change locale to {}: {}",
+                                                language.id,
+                                                err
+                                            );
+                                        }
                                     }
                                 }
                             });
@@ -591,14 +601,11 @@ impl MainWindow<'_> {
                             ui.separator();
 
                             ui.menu_button(fl!("menu_theme"), |ui| {
-                                if ui
-                                    .radio_value(
-                                        &mut self.preferences.theme,
-                                        Theme::Light,
-                                        fl!("menu_theme_light"),
-                                    )
-                                    .clicked()
-                                {}
+                                ui.radio_value(
+                                    &mut self.preferences.theme,
+                                    Theme::Light,
+                                    fl!("menu_theme_light"),
+                                );
 
                                 if ui
                                     .radio_value(
@@ -618,7 +625,7 @@ impl MainWindow<'_> {
 
                         ui.menu_button(fl!("menu_help"), |ui| {
                             if ui.button(fl!("menu_about")).clicked() {
-                                proxy.send_event(UserEvent::OpenAbout);
+                                let _ = proxy.send_event(UserEvent::OpenAbout);
                             }
                         });
                     });
@@ -636,16 +643,16 @@ impl MainWindow<'_> {
                             AppStatus::Info(message) => {
                                 ui.label(message);
                             }
-                            AppStatus::Warning(message) => {
-                                ui.colored_label(
-                                    if is_dark {
-                                        Color32::KHAKI
-                                    } else {
-                                        Color32::DARK_RED
-                                    },
-                                    message,
-                                );
-                            }
+                            // AppStatus::Warning(message) => {
+                            //     ui.colored_label(
+                            //         if is_dark {
+                            //             Color32::KHAKI
+                            //         } else {
+                            //             Color32::DARK_RED
+                            //         },
+                            //         message,
+                            //     );
+                            // }
                             AppStatus::Error(message) => {
                                 ui.colored_label(
                                     if is_dark {
@@ -670,16 +677,15 @@ impl MainWindow<'_> {
                             .on_hover_text(fl!("control_compile_run"))
                             .clicked()
                         {
-                            proxy.send_event(UserEvent::RequestRedraw);
+                            let _ = proxy.send_event(UserEvent::RequestRedraw);
                         }
-                        if can_capture {
-                            if ui
+                        if can_capture
+                            && ui
                                 .button(icon_to_char(Icon::ScreenshotMonitor).to_string())
                                 .on_hover_text(fl!("control_capture"))
                                 .clicked()
-                            {
-                                proxy.send_event(UserEvent::CaptureImage);
-                            }
+                        {
+                            let _ = proxy.send_event(UserEvent::CaptureImage);
                         }
 
                         ui.separator();
@@ -689,7 +695,7 @@ impl MainWindow<'_> {
                             .on_hover_text(fl!("control_restart"))
                             .clicked()
                         {
-                            proxy.send_event(UserEvent::Restart);
+                            let _ = proxy.send_event(UserEvent::Restart);
                         }
                         if ui
                             .button(
@@ -707,7 +713,7 @@ impl MainWindow<'_> {
                             })
                             .clicked()
                         {
-                            proxy.send_event(if is_paused {
+                            let _ = proxy.send_event(if is_paused {
                                 UserEvent::Resume
                             } else {
                                 UserEvent::Pause
@@ -730,10 +736,12 @@ impl MainWindow<'_> {
                                         .edit_hint(fl!("edit_change_texture"))
                                         .remove_hint(fl!("edit_remove_texture"))
                                         .on_edit(|| {
-                                            proxy.send_event(UserEvent::ChangeTexture(index));
+                                            let _ =
+                                                proxy.send_event(UserEvent::ChangeTexture(index));
                                         })
                                         .on_remove(|| {
-                                            proxy.send_event(UserEvent::RemoveTexture(index));
+                                            let _ =
+                                                proxy.send_event(UserEvent::RemoveTexture(index));
                                         }),
                                 );
                             }
@@ -744,7 +752,7 @@ impl MainWindow<'_> {
                                     .on_hover_text(fl!("edit_add_texture"));
 
                                 if resp.clicked() {
-                                    proxy.send_event(UserEvent::OpenTexture);
+                                    let _ = proxy.send_event(UserEvent::OpenTexture);
                                 }
                             }
                         });
@@ -786,7 +794,7 @@ impl MainWindow<'_> {
 
             for (id, delta) in &full_output.textures_delta.set {
                 self.ui_renderer
-                    .update_texture(device, queue, *id, &delta.first().unwrap());
+                    .update_texture(device, queue, *id, delta.first().unwrap());
             }
 
             let user_command_buffers = self.ui_renderer.update_buffers(
@@ -863,15 +871,14 @@ impl MainWindow<'_> {
 
         if save_as {
             // Save as.
-            if let Some(path) = create_file(&format!(
-                "{}.{}",
-                wgs.name().to_ascii_lowercase().replace(" ", "_"),
-                wgs_core::EXTENSION
-            )) {
+            {
+                let path = create_file(&format!(
+                    "{}.{}",
+                    wgs.name().to_ascii_lowercase().replace(" ", "_"),
+                    wgs_core::EXTENSION
+                ))?;
                 self.wgs_path = Some(path);
-            // Early return when cancelled.
-            } else {
-                return None;
+                // Early return when cancelled.
             }
         // Never been saved before.
         } else if self.wgs_path.is_none() {
@@ -887,7 +894,7 @@ impl MainWindow<'_> {
         }
 
         if self.wgs_path.is_some() {
-            save_wgs(&self.wgs_path.as_ref().unwrap(), &wgs);
+            save_wgs(self.wgs_path.as_ref().unwrap(), wgs);
 
             self.change_status(AppStatus::Info(fl!("status_save_ok")));
 
