@@ -6,10 +6,11 @@ use egui::{
 use egui_wgpu::{winit::Painter, RendererOptions, WgpuConfiguration};
 use egui_winit::{pixels_per_point, EventResponse, State};
 use std::sync::Arc;
+use wgs_runtime_wgpu::Runtime;
 use winit::{event::WindowEvent, window::Window};
 
 pub struct EguiWinitWgpuContext {
-    painter: Painter,
+    painter: Option<Painter>,
     state: State,
 }
 
@@ -37,7 +38,27 @@ impl EguiWinitWgpuContext {
             painter.max_texture_side(),
         );
 
+        let painter = Some(painter);
         Ok(Self { painter, state })
+    }
+
+    pub fn new_with_runtime(window: Arc<Window>, runtime: &Runtime) -> Result<Self> {
+        let context = Context::default();
+        let viewport_id = context.viewport_id();
+
+        let state = State::new(
+            context,
+            viewport_id,
+            window.as_ref(),
+            Some(window.scale_factor() as f32),
+            None,
+            Some(runtime.device_ref().limits().max_texture_dimension_2d as usize),
+        );
+
+        Ok(Self {
+            painter: None,
+            state,
+        })
     }
 
     pub fn context(&self) -> &Context {
@@ -50,11 +71,13 @@ impl EguiWinitWgpuContext {
 
     pub fn handle_window_event(&mut self, window: &Window, event: &WindowEvent) -> EventResponse {
         if let WindowEvent::Resized(physical_size) = event {
-            self.painter.on_window_resized(
-                self.state.egui_ctx().viewport_id(),
-                physical_size.width.try_into().unwrap(),
-                physical_size.height.try_into().unwrap(),
-            );
+            if let Some(painter) = &mut self.painter {
+                painter.on_window_resized(
+                    self.state.egui_ctx().viewport_id(),
+                    physical_size.width.try_into().unwrap(),
+                    physical_size.height.try_into().unwrap(),
+                )
+            }
         }
         self.state.on_window_event(window, event)
     }
@@ -100,14 +123,16 @@ impl EguiWinitWgpuContext {
         self.handle_platform_output(window, full_output.platform_output);
 
         let context = self.state.egui_ctx();
-        self.painter.paint_and_update_textures(
-            context.viewport_id(),
-            pixels_per_point,
-            egui::Color32::BLACK.to_normalized_gamma_f32(),
-            &clipped_primitives,
-            &mut full_output.textures_delta,
-            vec![],
-            window,
-        );
+        if let Some(painter) = &mut self.painter {
+            painter.paint_and_update_textures(
+                context.viewport_id(),
+                pixels_per_point,
+                egui::Color32::BLACK.to_normalized_gamma_f32(),
+                &clipped_primitives,
+                &mut full_output.textures_delta,
+                vec![],
+                window,
+            );
+        }
     }
 }

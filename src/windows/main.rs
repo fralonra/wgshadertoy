@@ -8,7 +8,7 @@ use crate::{
     preferences::Preferences,
     shortcut::Shortcut,
     ui::{CodeTheme, Highlighter, ImageUpload},
-    window::{create_context, create_window, WindowExt},
+    window::{create_context_with_runtime, create_window, WindowExt},
     window_icon::window_icon,
 };
 use anyhow::{bail, Result};
@@ -91,16 +91,6 @@ impl WindowExt for MainWindow<'_> {
         let width = inner_size.width as f32;
         let height = inner_size.height as f32;
 
-        let context = create_context(
-            window.clone(),
-            theme,
-            vec![(
-                "MaterialIcons-Regular",
-                FontData::from_static(material_icons::FONT),
-            )],
-        )?;
-        // let context = Rc::new(RefCell::new(context));
-
         let wgs = WgsData::default();
         let edit_context = EditContext {
             frag: wgs.frag(),
@@ -118,6 +108,16 @@ impl WindowExt for MainWindow<'_> {
             }),
         ))?;
         runtime.resize(width, height);
+
+        let context = create_context_with_runtime(
+            window.clone(),
+            &runtime,
+            theme,
+            vec![(
+                "MaterialIcons-Regular",
+                FontData::from_static(material_icons::FONT),
+            )],
+        )?;
 
         let ui_renderer = Renderer::new(
             runtime.device_ref(),

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use egui::{FontData, Theme, Visuals};
 use raw_window_handle::RawWindowHandle;
+use wgs_runtime_wgpu::Runtime;
 use winit::{
     event::WindowEvent,
     event_loop::{ActiveEventLoop, EventLoopProxy},
@@ -43,16 +44,18 @@ pub fn create_context(
     extra_fonts: Vec<(&str, FontData)>,
 ) -> Result<EguiWinitWgpuContext> {
     let context = EguiWinitWgpuContext::new(window)?;
+    init_context(&context, theme, extra_fonts);
+    Ok(context)
+}
 
-    let egui_ctx = context.context();
-    egui_ctx.set_visuals(if theme == Theme::Dark {
-        Visuals::dark()
-    } else {
-        Visuals::light()
-    });
-
-    setup_fonts(egui_ctx, extra_fonts);
-
+pub fn create_context_with_runtime(
+    window: Arc<Window>,
+    runtime: &Runtime,
+    theme: Theme,
+    extra_fonts: Vec<(&str, FontData)>,
+) -> Result<EguiWinitWgpuContext> {
+    let context = EguiWinitWgpuContext::new_with_runtime(window, runtime)?;
+    init_context(&context, theme, extra_fonts);
     Ok(context)
 }
 
@@ -66,4 +69,15 @@ pub fn create_window(
     }
 
     Ok(event_loop.create_window(window_attributes)?)
+}
+
+fn init_context(context: &EguiWinitWgpuContext, theme: Theme, extra_fonts: Vec<(&str, FontData)>) {
+    let egui_ctx = context.context();
+    egui_ctx.set_visuals(if theme == Theme::Dark {
+        Visuals::dark()
+    } else {
+        Visuals::light()
+    });
+
+    setup_fonts(egui_ctx, extra_fonts);
 }
